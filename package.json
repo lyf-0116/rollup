@@ -74,6 +74,7 @@
     "lint:rust": "cd rust && cargo fmt && cargo clippy --fix --allow-dirty",
     "lint:rust:nofix": "cd rust && cargo fmt --check && cargo clippy",
     "perf": "npm run build:bootstrap:cjs && node --expose-gc scripts/perf-report/index.js",
+    "bench:component": "node test/misc/component-build-benchmark.js",
     "prepare": "husky && npm run prepare:patch && node scripts/check-release.js || npm run build:prepare",
     "prepare:patch": "patch-package",
     "prepublishOnly": "node scripts/check-release.js && node scripts/prepublish.js",

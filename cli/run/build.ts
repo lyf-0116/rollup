@@ -47,7 +47,18 @@ export default async function build(
 		return;
 	}
 
-	await Promise.all(outputOptions.map(bundle.write));
+	// Wait for every output write to settle before reporting a failure. A rejected
+	// write must not make the CLI exit while sibling formats are still being written,
+	// which could otherwise leave a partially written output set on disk.
+	const writeResults = await Promise.allSettled(
+		outputOptions.map(outputOption => bundle.write(outputOption))
+	);
+	const failedWrite = writeResults.find(
+		(result): result is PromiseRejectedResult => result.status === 'rejected'
+	);
+	if (failedWrite) {
+		throw failedWrite.reason;
+	}
 	if (!silent) {
 		warnings.flush();
 		stderr(green(`created ${bold(files.join(', '))} in ${bold(ms(Date.now() - start))}`));

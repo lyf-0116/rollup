@@ -1,4 +1,6 @@
 require('./bundle-information');
+require('./atomic-output-write');
+require('./component-build-acceptance');
 require('./fs-override');
 require('./get-log-filter');
 require('./parse-ast');

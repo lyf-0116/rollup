@@ -306,17 +306,33 @@ function getSortingFileType(file: OutputAsset | OutputChunk): SortingFileType {
 	return SortingFileType.SECONDARY_CHUNK;
 }
 
+let atomicWriteSequence = 0;
+
 async function writeOutputFile(
 	outputFile: OutputAsset | OutputChunk,
 	outputOptions: NormalizedOutputOptions,
-	{ fs: { mkdir, writeFile } }: NormalizedInputOptions
-): Promise<unknown> {
+	{ fs }: NormalizedInputOptions
+): Promise<void> {
 	const fileName = resolve(outputOptions.dir || dirname(outputOptions.file!), outputFile.fileName);
 
 	// 'recursive: true' does not throw if the folder structure, or parts of it, already exist
-	await mkdir(dirname(fileName), { recursive: true });
+	await fs.mkdir(dirname(fileName), { recursive: true });
 
-	return writeFile(fileName, outputFile.type === 'asset' ? outputFile.source : outputFile.code);
+	// Write into a unique temporary file in the same directory and rename it into
+	// place so a failing or interrupted write can never leave a torn output at
+	// the final path. The suffix is unique per call and process so concurrent
+	// writes, including separate builds sharing an output directory, do not collide.
+	const temporaryFileName = `${fileName}.tmp-${atomicWriteSequence++}-${Math.random()
+		.toString(36)
+		.slice(2, 10)}`;
+	const data = outputFile.type === 'asset' ? outputFile.source : outputFile.code;
+	try {
+		await fs.writeFile(temporaryFileName, data);
+		await fs.rename(temporaryFileName, fileName);
+	} catch (error) {
+		await fs.unlink(temporaryFileName).catch(() => {});
+		throw error;
+	}
 }
 
 /**
